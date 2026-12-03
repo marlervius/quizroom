@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { regenerateSingleQuestion } from "@/lib/ai/quiz-generator";
-import type { QuizDifficulty, QuizTone } from "@/types/quizrom";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import type { QuestionType, QuizDifficulty, QuizTone } from "@/types/quizrom";
 
 const VALID_DIFFICULTIES = new Set<QuizDifficulty>([
   "lett",
@@ -13,8 +14,21 @@ const VALID_TONES = new Set<QuizTone>([
   "nerdete",
   "leken",
 ]);
+const VALID_QUESTION_TYPES = new Set<QuestionType>([
+  "multiple_choice",
+  "closest_number",
+  "free_text",
+  "bluff",
+]);
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, {
+    bucket: "quiz-regenerate",
+    limit: 20,
+    windowMs: 5 * 60_000,
+  });
+  if (limited) return limited;
+
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -40,6 +54,12 @@ export async function POST(request: Request) {
   const tone = VALID_TONES.has(body.tone as QuizTone)
     ? (body.tone as QuizTone)
     : "pubquiz";
+
+  const questionType = VALID_QUESTION_TYPES.has(
+    body.questionType as QuestionType,
+  )
+    ? (body.questionType as QuestionType)
+    : "multiple_choice";
 
   const rawTimeLimit =
     typeof body.defaultTimeLimitSec === "number"
@@ -75,6 +95,7 @@ export async function POST(request: Request) {
       keywords,
       difficulty,
       tone,
+      questionType,
       existingPrompts,
       defaultTimeLimitSec,
     });

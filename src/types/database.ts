@@ -16,30 +16,52 @@ export type Database = {
     Tables: {
       answers: {
         Row: {
+          answer_number: number | null
+          answer_text: string | null
           answered_at: string
-          choice_index: number
+          bluff_choice_id: string | null
+          choice_index: number | null
+          fooled_count: number
           id: string
+          is_correct: boolean | null
+          judge_reason: string | null
           player_id: string
           points_awarded: number
           question_id: string
+          response_ms: number | null
           room_id: string
         }
+        ComputedFields: never
         Insert: {
+          answer_number?: number | null
+          answer_text?: string | null
           answered_at?: string
-          choice_index: number
+          bluff_choice_id?: string | null
+          choice_index?: number | null
+          fooled_count?: number
           id?: string
+          is_correct?: boolean | null
+          judge_reason?: string | null
           player_id: string
           points_awarded?: number
           question_id: string
+          response_ms?: number | null
           room_id: string
         }
         Update: {
+          answer_number?: number | null
+          answer_text?: string | null
           answered_at?: string
-          choice_index?: number
+          bluff_choice_id?: string | null
+          choice_index?: number | null
+          fooled_count?: number
           id?: string
+          is_correct?: boolean | null
+          judge_reason?: string | null
           player_id?: string
           points_awarded?: number
           question_id?: string
+          response_ms?: number | null
           room_id?: string
         }
         Relationships: [
@@ -66,6 +88,56 @@ export type Database = {
           },
         ]
       }
+      bluffs: {
+        Row: {
+          bluff_text: string
+          created_at: string
+          id: string
+          player_id: string
+          question_id: string
+          room_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bluff_text: string
+          created_at?: string
+          id?: string
+          player_id: string
+          question_id: string
+          room_id: string
+        }
+        Update: {
+          bluff_text?: string
+          created_at?: string
+          id?: string
+          player_id?: string
+          question_id?: string
+          room_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bluffs_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bluffs_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bluffs_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       players: {
         Row: {
           avatar: string
@@ -77,6 +149,7 @@ export type Database = {
           session_token: string
           streak: number
         }
+        ComputedFields: never
         Insert: {
           avatar?: string
           id?: string
@@ -109,32 +182,39 @@ export type Database = {
       }
       questions: {
         Row: {
-          correct_index: number
+          config: NonNullable<Json>
+          correct_index: number | null
           fun_fact: string | null
           id: string
-          options: Json
+          options: Json | null
           position: number
           prompt: string
+          question_type: string
           quiz_id: string
           time_limit_sec: number
         }
+        ComputedFields: never
         Insert: {
-          correct_index: number
+          config?: NonNullable<Json>
+          correct_index?: number | null
           fun_fact?: string | null
           id?: string
-          options: Json
+          options?: Json | null
           position: number
           prompt: string
+          question_type?: string
           quiz_id: string
           time_limit_sec?: number
         }
         Update: {
-          correct_index?: number
+          config?: NonNullable<Json>
+          correct_index?: number | null
           fun_fact?: string | null
           id?: string
-          options?: Json
+          options?: Json | null
           position?: number
           prompt?: string
+          question_type?: string
           quiz_id?: string
           time_limit_sec?: number
         }
@@ -153,15 +233,16 @@ export type Database = {
           created_at: string
           id: string
           owner_id: string | null
-          settings: Json
+          settings: NonNullable<Json>
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           owner_id?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           title: string
           updated_at?: string
         }
@@ -169,7 +250,7 @@ export type Database = {
           created_at?: string
           id?: string
           owner_id?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           title?: string
           updated_at?: string
         }
@@ -177,34 +258,44 @@ export type Database = {
       }
       rooms: {
         Row: {
+          bluff_choices: Json | null
           code: string
           created_at: string
           current_question_index: number
+          host_commentary: string | null
           host_secret: string
           id: string
           question_started_at: string | null
           quiz_id: string
           status: string
+          time_extension_sec: number
         }
+        ComputedFields: never
         Insert: {
+          bluff_choices?: Json | null
           code: string
           created_at?: string
           current_question_index?: number
+          host_commentary?: string | null
           host_secret?: string
           id?: string
           question_started_at?: string | null
           quiz_id: string
           status?: string
+          time_extension_sec?: number
         }
         Update: {
+          bluff_choices?: Json | null
           code?: string
           created_at?: string
           current_question_index?: number
+          host_commentary?: string | null
           host_secret?: string
           id?: string
           question_started_at?: string | null
           quiz_id?: string
           status?: string
+          time_extension_sec?: number
         }
         Relationships: [
           {
@@ -221,7 +312,45 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      apply_reveal_scores: {
+        Args: {
+          p_answer_updates: Json
+          p_expected_statuses: string[]
+          p_host_commentary?: string
+          p_player_deltas: Json
+          p_question_id: string
+          p_room_id: string
+        }
+        Returns: boolean
+      }
+      override_answer_judgment: {
+        Args: {
+          p_new_is_correct: boolean
+          p_new_points: number
+          p_player_id: string
+          p_question_id: string
+          p_reason?: string
+          p_room_id: string
+        }
+        Returns: Json
+      }
+      record_answer_atomic: {
+        Args: {
+          p_answer_number?: number
+          p_answer_text?: string
+          p_answered_at?: string
+          p_bluff_choice_id?: string
+          p_choice_index?: number
+          p_expected_status: string
+          p_is_correct?: boolean
+          p_player_id: string
+          p_points_awarded?: number
+          p_question_id: string
+          p_response_ms?: number
+          p_room_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

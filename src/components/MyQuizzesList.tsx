@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { HOST_PERSONA_META, QUESTION_TYPE_META } from "@/lib/game/ui";
 import type { QuizSettings } from "@/types/quizrom";
 
 export interface SavedQuizSummary {
@@ -90,7 +91,7 @@ export function MyQuizzesList({ initialQuizzes }: MyQuizzesListProps) {
         </p>
         <p className="mt-2 text-sm text-slate-400">
           Når du oppretter en quiz mens du er innlogget, lagres den automatisk
-          her slik at du kan kjøre den igjen senere.
+          her slik at du kan redigere og kjøre den igjen senere.
         </p>
         <Link
           href="/ny"
@@ -118,13 +119,17 @@ export function MyQuizzesList({ initialQuizzes }: MyQuizzesListProps) {
           const isStarting = startingId === quiz.id;
           const isDeleting = deletingId === quiz.id;
           const isConfirmingDelete = confirmDeleteId === quiz.id;
+          const persona = quiz.settings.hostPersona
+            ? HOST_PERSONA_META[quiz.settings.hostPersona]
+            : null;
+          const formats = quiz.settings.questionTypes ?? [];
 
           return (
             <li
               key={quiz.id}
               className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:flex-row sm:items-center"
             >
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <h2 className="text-lg font-bold text-white">{quiz.title}</h2>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
                   <span className="rounded-md bg-slate-800 px-2 py-0.5 font-medium text-slate-200">
@@ -135,11 +140,20 @@ export function MyQuizzesList({ initialQuizzes }: MyQuizzesListProps) {
                       {quiz.settings.difficulty}
                     </span>
                   ) : null}
-                  {quiz.settings.tone ? (
-                    <span className="rounded-md border border-slate-700 px-2 py-0.5 capitalize">
-                      {quiz.settings.tone}
+                  {persona ? (
+                    <span className="rounded-md border border-slate-700 px-2 py-0.5">
+                      {persona.emoji} {persona.label}
                     </span>
                   ) : null}
+                  {formats.map((f) => (
+                    <span
+                      key={f}
+                      className="rounded-md border border-slate-800 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-300"
+                    >
+                      {QUESTION_TYPE_META[f]?.emoji}{" "}
+                      {QUESTION_TYPE_META[f]?.shortLabel}
+                    </span>
+                  ))}
                   <span>
                     · Opprettet{" "}
                     {new Date(quiz.createdAt).toLocaleDateString("nb-NO")}
@@ -168,14 +182,22 @@ export function MyQuizzesList({ initialQuizzes }: MyQuizzesListProps) {
                     </button>
                   </>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteId(quiz.id)}
-                    disabled={isStarting}
-                    className="rounded-xl border border-rose-500/30 px-3.5 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-500/15 disabled:opacity-40"
-                  >
-                    Slett
-                  </button>
+                  <>
+                    <Link
+                      href={`/ny?edit=${quiz.id}`}
+                      className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-amber-400 hover:text-amber-300"
+                    >
+                      Rediger
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(quiz.id)}
+                      disabled={isStarting}
+                      className="rounded-xl border border-rose-500/30 px-3.5 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-500/15 disabled:opacity-40"
+                    >
+                      Slett
+                    </button>
+                  </>
                 )}
 
                 <button

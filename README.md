@@ -1,36 +1,52 @@
 # Quizrom
 
-Norsk stue- og pubquiz-app med storskjermvisning for verten og mobil som svarkontroller for spillerne.
+Norsk AI-produsert stue- og pubquiz-app med direktesendt TV-show-visning på storskjermen, mobil som svarkontroller for spillerne, og egen mobil-fjernkontroll for verten.
 
-## Konsept (v1)
+## Funksjoner (v2)
 
-- **Format:** Storskjerm/TV viser spørsmål, nedtelling, fasit og poengtavle; spillere bruker mobilen som svarkontroller (Jackbox/Kahoot-stil).
-- **Null friksjon for spillere:** Bli med via QR-kode eller 4-tegns romkode, velg kallenavn og avatar/emoji – ingen konto kreves. Spillerøkten lagres lokalt for sømløs reconnect.
-- **Spillmekanikk (v1):** Flervalg (4 alternativer) med valgfri tidsbonus, streak-sporing, rundefasit med svarfordeling og «fun fact», samt podium ved slutt.
-- **Quiz-laging:** AI-generert utkast fra tema, stikkord, vanskelighetsgrad og tone, med rask redigering før start (endre tekst, regenerer enkeltspørsmål, legg til/slett, endre rekkefølge).
-- **Konto og lagring:** Valgfri innlogging kun for verten for å lagre og gjenbruke quizer; spillere er alltid gjester.
+- **4 spillformater i samme quiz:**
+  - **Flervalg (A–D):** Klassiske 4 alternativer med fargekoder, tidsbonus og streak.
+  - **Nærmest vinner:** Tall- og årstallsgjetting med slider/input på mobilen — nærmest fasit tar seieren.
+  - **Fritekst med AI-dommer:** Spillerne skriver svaret selv; Gemini retter automatisk (tåler stavefeil og synonymer), og verten kan overstyre med ett trykk.
+  - **Bløffmaker (Jackbox-stil):** Fase 1: spillerne dikter opp troverdige løgner. Fase 2: løgner + ekte fasit blandes og stemmes over — +1000p for sannheten og +500p per spiller du lurer!
+- **Quizstudio – lag quiz fra hva som helst (`/ny`):**
+  - Generer fra **tema**, **innlimt tekst/notater**, **nettside-URL** (`url_context`), eller opplastet **PDF / bilde / tekstfil**, pluss valgfri **Dagsaktuelt (Google-søk)**-bryter.
+  - Full redigering av alle rundeformater, regenerering av enkeltspørsmål, lagring av utkast og redigering av lagrede quizer i `/mine-quizer`.
+- **TV-show-produksjon & Vert-fjernkontroll (`/rom/[kode]/vert` & `/rom/[kode]/fjernkontroll`):**
+  - Egen **mobil-fjernkontroll** via QR-kode: manuskort med fasit på forhånd, neste spørsmål, `+10s`, spiller-moderering, AI-dommer-overstyring og live lydbrett (trommevirvel, applaus, buzzer, fanfare).
+  - **Kino-modus** på TV-en for ren storskjermvisning uten admin-knapper.
+  - **AI-programleder** med valgbar persona (*Tørrvittig pubvert*, *TV-programleder*, *Koselig hyttevert*), live-kommentarer etter runder og opplesing med **Gemini 3.8 TTS** (med nettleser-fallback).
+  - Konfetti på podium, **Kveldens kåringer** (*Raskeste avtrekker*, *Skarpskytter*, *Største bløffmaker*, *Ustoppelig avslutning*) og kopierbart resultatkort på mobilen.
+- **Sikkerhet & robusthet:**
+  - Fasit, vertsnøkkel og poengberegning ligger strengt på serveren og i atomiske Postgres RPC-er (`record_answer_atomic`, `apply_reveal_scores`, `override_answer_judgment`).
+  - Rate limiting på AI- og opprettelsesendepunkter.
+  - Mobil-reconnect ved skjermlås og nettverksbytte (`visibilitychange` / `online`).
 
-## Planlagt teknisk stack
+## Teknisk stack
 
-- **Frontend & API:** Next.js (App Router) + React + TypeScript
-- **Database, Auth & Sanntid:** Supabase (Postgres, Auth for vert, Realtime for lobby, spørsmålsflyt og live svar)
-- **AI:** `@google/genai` (strukturert JSON-output for quizgenerering og enkeltspørsmål)
-- **QR-kode:** `qrcode`
+- **Frontend & API:** Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS 4
+- **Database, Auth & Sanntid:** Supabase (Postgres + RLS + RPC-er, Supabase Auth for valgfri vertskonto, Realtime Broadcast)
+- **AI:** `@google/genai` (`gemini-4-hydrogen` for quiz & dommer, `gemini-3.5-flash-lite` for live-kommentator, `gemini-3.8-flash-lite-tts` for norsk stemme)
 
-## Planlagt datamodell
+## Kom i gang
 
-- `quizzes` — `id`, `owner_id` (nullable), `title`, `settings` (jsonb), `created_at`
-- `questions` — `id`, `quiz_id`, `position`, `prompt`, `options` (jsonb), `correct_index`, `fun_fact`, `time_limit_sec`
-- `rooms` — `id`, `code`, `quiz_id`, `host_secret`, `status` (`lobby` | `question` | `reveal` | `leaderboard` | `finished`), `current_question_index`, `question_started_at`
-- `players` — `id`, `room_id`, `nickname`, `avatar`, `score`, `streak`, `session_token`
-- `answers` — `id`, `room_id`, `question_id`, `player_id`, `choice_index`, `points_awarded`, `answered_at`
-
-> **Sikkerhetsprinsipp:** `correct_index` og poengberegning skjer kun på serveren mot `question_started_at`, slik at fasit aldri eksponeres til spillerklienten før reveal.
+1. Kopier miljøvariablene:
+   ```bash
+   cp .env.example .env.local
+   ```
+   Fyll inn `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` og `GEMINI_API_KEY`.
+2. Kjør migrasjonene i `supabase/migrations/` mot Supabase-databasen din.
+3. Installer avhengigheter og start utviklingsserveren:
+   ```bash
+   npm install
+   npm run dev
+   ```
 
 ## Hovedruter
 
-- `/` — Forside (lag ny quiz eller bli med i et rom)
-- `/ny` — AI-generator + redigeringsvisning for quizen
-- `/rom/[kode]/vert` — Storskjermvisning (lobby med QR/kode, spørsmål, fasit, poengtavle, podium)
-- `/rom/[kode]` — Mobilkontroller for spillere (join, svarknapper, tilbakemelding)
-- `/mine-quizer` — Bibliotek for innloggede verter
+- `/` — Forside (bli med i rom eller åpne Quizstudio)
+- `/ny` — Quizstudio (AI-generering fra tema/tekst/URL/fil + redigering, også `/ny?edit=<id>`)
+- `/rom/[kode]/vert` — Storskjermvisning (lobby med QR, alle 4 spillformater, lyd, AI-stemme, podium & kåringer)
+- `/rom/[kode]/fjernkontroll` — Mobil-fjernkontroll for verten (manuskort, lydbrett, +10s, AI-dommer-overstyring)
+- `/rom/[kode]` — Mobilkontroller for spillere (null innlogging, lokal reconnect)
+- `/mine-quizer` — Bibliotek for innloggede verter (rediger, start nytt rom, slett)
